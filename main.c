@@ -88,7 +88,7 @@ void entry(void)
 	do
 	{
 		console_thread = find_ipc_name("console");
-		i_give_up();
+		yield();
 	} while (console_thread.pid == INVALID_PID);
 
 	registration.id = 0;	// is there a good way to get this? Like, get_unused_device_id()
@@ -156,6 +156,6 @@ void entry(void)
 				break;
 			}
 		}
-		i_give_up();
+		yield();
 	} while(1);
 }
