@@ -15,6 +15,8 @@ void entry(void) {
 	print("\nVideo layer started\n");
 
 	do {
+
+		i_give_up();
 	
 	} while(1);
 }
