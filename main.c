@@ -12,7 +12,7 @@ void entry(void) {
 
 	set_ipc_name("video");
 
-	print("\nVideo layer started\n");
+	print("Video layer started\n");
 
 	do {
 
