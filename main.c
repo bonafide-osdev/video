@@ -4,7 +4,6 @@
 #include "locks.h"
 
 static u8 *mem_ptr;
-static thread_num sender = { INVALID_PID, INVALID_TID };
 static char screenbuffer[160 * 25 * 2];
 static thread_num console_thread = { INVALID_PID, INVALID_TID };
 
@@ -23,7 +22,7 @@ static void v_clear(void)
 	for (idx = 0; idx < 80 * 25; idx++)
 	{
 		mem_ptr[idx * 2] = ' ';
-		mem_ptr[idx * 2 + 1] = 0x0F;
+		mem_ptr[idx * 2 + 1] = 0x07;
 	}
 }
 
@@ -51,7 +50,7 @@ static void v_print(const void *s)
 	for (idx = 0; idx < 80 * 25; idx++)
 	{
 		mem_ptr[idx * 2] = ((const u8*)s)[idx];
-		mem_ptr[idx * 2 + 1] = 0x0F;
+		mem_ptr[idx * 2 + 1] = 0x07;
 	}
 }
 
@@ -62,11 +61,11 @@ void entry(void)
 {
 	u32 code;
 	console_device_register_t registration;
-	console_device_control_t control __attribute__((unused));	// for the console choice, commented out
+	console_device_control_t control;
 
 	// Shared memory has to be page aligned: virt_alloc, not malloc
 	struct vcon_list *vc_list = virt_alloc(sizeof(struct vcon_list) * 20);
-	int count __attribute__((unused)) = 0;
+	int count = 0;
 
 	u16 x, y = 0;
 	u8 c;
@@ -104,7 +103,7 @@ void entry(void)
 	control.id = 0;
 	control.value = -1;
 
-	/*send_ipc(console_thread, CODE_console_device_control, &control, sizeof(console_device_control_t), NULL, 0);
+	send_ipc(console_thread, CODE_console_device_control, &control, sizeof(console_device_control_t), NULL, 0);
 
 	if (vc_list != NULL)
 		receive_ipc_from(console_thread, &code, &count, sizeof(count), vc_list, sizeof(struct vcon_list) * 20);
@@ -122,7 +121,8 @@ void entry(void)
 	{
 		v_addline(screenbuffer, 0, 3, "No console", 10);
 	}
-	v_print(screenbuffer);*/
+	v_print(screenbuffer);
+
 	if (vc_list != NULL)
 		virt_free(vc_list, sizeof(struct vcon_list) * 20);
 
@@ -130,7 +130,7 @@ void entry(void)
 	{
 		v_addline(screenbuffer, 0, 5, "Waiting...", 10);
 		v_print(screenbuffer);
-		receive_ipc(&sender, &code, screenbuffer, 80 * 25 * 2, NULL, 0);
+		receive_ipc_from(console_thread, &code, screenbuffer, 80 * 25, NULL, 0);
 		v_addline(screenbuffer, 0, 6, "Received...", 11);
 		v_print(screenbuffer);
 		switch (code)
