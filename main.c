@@ -96,8 +96,8 @@ void entry(void)
 	registration.max_size.y = 25;
 
 	send_ipc(console_thread, CODE_console_device_register, &registration, sizeof(console_device_register_t), NULL, 0);
-	v_addline(screenbuffer, 0, 2, "Registered", 10);
-	v_print(screenbuffer);
+	//v_addline(screenbuffer, 0, 2, "Registered", 10);
+	//v_print(screenbuffer);
 
 	control.function = console_control_list;
 	control.id = 0;
@@ -115,24 +115,24 @@ void entry(void)
 		control.value = vc_list[0].id;
 
 		send_ipc(console_thread, CODE_console_device_control, &control, sizeof(console_device_control_t), NULL, 0);
-		v_addline(screenbuffer, 0, 3, "Found console", 13);
+		//v_addline(screenbuffer, 0, 3, "Found console", 13);
 	}
 	else
 	{
-		v_addline(screenbuffer, 0, 3, "No console", 10);
+		//v_addline(screenbuffer, 0, 3, "No console", 10);
 	}
-	v_print(screenbuffer);
+	//v_print(screenbuffer);
 
 	if (vc_list != NULL)
 		virt_free(vc_list, sizeof(struct vcon_list) * 20);
 
 	do
 	{
-		v_addline(screenbuffer, 0, 5, "Waiting...", 10);
-		v_print(screenbuffer);
+		//v_addline(screenbuffer, 0, 5, "Waiting...", 10);
+		//v_print(screenbuffer);
 		receive_ipc_from(console_thread, &code, screenbuffer, 80 * 25, NULL, 0);
-		v_addline(screenbuffer, 0, 6, "Received...", 11);
-		v_print(screenbuffer);
+		//v_addline(screenbuffer, 0, 6, "Received...", 11);
+		//v_print(screenbuffer);
 		switch (code)
 		{
 			case 0x01:	// redraw
@@ -147,8 +147,8 @@ void entry(void)
 				c = screenbuffer[4];
 				(void)x; (void)y; (void)c;	// not drawn yet
 				//mem_ptr[y * 80 + x] = c;
-				v_addline(screenbuffer, 0, 7, "Displayed...", 13);
-				v_print(screenbuffer);
+				//v_addline(screenbuffer, 0, 7, "Displayed...", 13);
+				//v_print(screenbuffer);
 				break;
 			}
 			default:
