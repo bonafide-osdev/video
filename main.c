@@ -11,9 +11,9 @@
 void entry(void) {
 
 	set_ipc_name("video");
-
+	grab_console();
 	print("Video layer started\n");
-
+	release_console();
 	do {
 
 		i_give_up();
