@@ -11,7 +11,7 @@
 void entry(void) {
 
 	set_ipc_name("video");
-	printf("Video layer started\n");
+	dprintf("Video layer started\n");
 	do {
 
 		i_give_up();
