@@ -38,5 +38,7 @@ bool screen_init(void){
 		return false;
 	}
 	screen_cls();
+	screen_puts(0, 0, "=============================== Welcome to BFOS ================================");
+	screen_puts(0, 1, "|   This is the video driver, just waiting for the console engine to connect   |");
 	return true;
 }
