@@ -15,6 +15,7 @@ union packet {
 	devmgr_packet header;
 	devmgr_driver_find_device device;
 	devmgr_device_get_info info;
+	devmgr_driver_engine_connect engine;
 };
 
 struct video_details {
@@ -36,9 +37,21 @@ static void device_found(const devmgr_driver_find_device *ddfd){
 	printf("VIDEO: Added a new video card (%u)\n", ddfd->Did);
 }
 
+static bool have_screen = false;
+
+// An engine has us now
+static void engine_connected(const devmgr_driver_engine_connect *ddec){
+	printf("VIDEO: an engine has claimed us, cap = 0x%x\n", (unsigned)ddec->cap.id);
+	if(have_screen){
+		screen_puts(0, 2, "| Yay an engine has claimed us, we now totally belong, we might wanna be nice  |");
+	}
+}
+
 static void handle_message(const union packet *p, size_t size){
 	if(size == sizeof(p->device) && p->header.type == DEVMGR_DRIVER_FIND_DEVICE){
 		device_found(&p->device);
+	}else if(size == sizeof(p->engine) && p->header.type == DEVMGR_DRIVER_ENGINE_CONNECT){
+		engine_connected(&p->engine);
 	}else{
 		printf("VIDEO: not handling 0x%x atm\n", (unsigned)p->header.type);
 	}
@@ -49,7 +62,8 @@ int main(void){
 		printf("VIDEO: FAILED TO INIT DevMgr\n");
 		return 1;
 	}
-	if(!screen_init()){
+	have_screen = screen_init();
+	if(!have_screen){
 		printf("VIDEO: can't have the screen\n");
 	}else if(devmgr_dev_add_nonPnP(1) == 0){
 		printf("VIDEO: FAILURE telling devmgr about the screen\n");
