@@ -16,6 +16,8 @@
 #define WELCOME_COLOUR 0x1F // (white on blue)
 
 static volatile u8 *screen;
+static int curr_x = 0, curr_y = 0; // where screen_append is
+static u8 curr_colour = 0xF;
 
 void screen_putc(int x, int y, char c, u8 colour){
 	if(x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT){
@@ -29,11 +31,49 @@ void screen_cls(u8 colour){
 	for(int i = 0; i < WIDTH * HEIGHT; i++){
 		screen_putc(i % WIDTH, i / WIDTH, ' ', colour);
 	}
+	curr_x = curr_y = 0;
+	curr_colour = colour;
 }
 
 void screen_puts(int x, int y, const char *s, size_t len, u8 colour){
 	for(size_t i = 0; i < len && i < WIDTH; i++){
 		screen_putc(x + i, y, s[i], colour);
+	}
+}
+
+static void scroll_up(void){
+	for(int i = 0; i < WIDTH * (HEIGHT - 1) * 2; i++){
+		screen[i] = screen[i + WIDTH * 2];
+	}
+	for(int x = 0; x < WIDTH; x++){
+		screen_putc(x, HEIGHT - 1, ' ', curr_colour);
+	}
+}
+
+static void next_line(void){
+	curr_x = 0;
+	if(++curr_y == HEIGHT){
+		scroll_up();
+		curr_y--;
+	}
+}
+
+static void appendc(char c){
+	if(c == '\n'){
+		next_line();
+	}else if(c == '\t'){
+		curr_x += 8 - curr_x % 8;
+	}else{
+		if(curr_x >= WIDTH){
+			next_line();
+		}
+		screen_putc(curr_x++, curr_y, c, curr_colour);
+	}
+}
+
+void screen_append(const char *data, size_t len){
+	for(size_t i = 0; i < len; i++){
+		appendc(data[i]);
 	}
 }
 

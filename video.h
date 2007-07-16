@@ -17,5 +17,7 @@ void screen_putc(int x, int y, char c, u8 colour);
 void screen_puts(int x, int y, const char *s, size_t len, u8 colour);
 // Do what the console says. (There are cdi->len chars of text)
 void screen_draw(const console_draw_instruct *cdi);
+// Print this after what's already there
+void screen_append(const char *data, size_t len);
 
 #endif

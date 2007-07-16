@@ -18,6 +18,8 @@ union packet {
 	devmgr_device_get_info info;
 	devmgr_driver_engine_connect engine;
 	console_draw_instruct draw;
+	console_append_mesg append;
+	console_mode_switch mode;
 	char data[4096];
 };
 
@@ -49,11 +51,22 @@ static void engine_connected(const devmgr_driver_engine_connect *ddec){
 	engine_cap = ddec->cap;
 }
 
+static bool draw_mode = true; // is it drawn on, or printed to ?
+
 // The console has something for us to do
 static void handle_engine_message(const union packet *p, size_t size){
 	if(size >= sizeof(p->draw) && p->draw.header.type == CONSOLE_DRAW && p->draw.len <= size - sizeof(p->draw)){
-		if(have_screen){
+		if(have_screen && (draw_mode || p->draw.cdt == console_cls)){
 			screen_draw(&p->draw);
+		}
+	}else if(p->header.type == CONSOLE_APPEND){
+		if(have_screen && !draw_mode){
+			screen_append(p->append.data, size - sizeof(p->append));
+		}
+	}else if(size == sizeof(p->mode) && p->header.type == CONSOLE_MODE && (p->mode.to == console_draw || p->mode.to == console_append)){
+		draw_mode = (p->mode.to == console_draw);
+		if(have_screen){
+			screen_cls(0xF); // (white on black)
 		}
 	}else{
 		printf("VIDEO: not sure about 0x%x\n", (unsigned)p->header.type);
