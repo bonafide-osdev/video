@@ -7,11 +7,15 @@
 #define video_h
 
 #include "sys/types.h"
+#include "console/console.h"
 
 // Take the screen (text mode, 80 by 25)
 bool screen_init(void);
-void screen_cls(void);
-void screen_putc(int x, int y, char c);
-void screen_puts(int x, int y, const char *s);
+// (a colour is the background's * 16, and the text's)
+void screen_cls(u8 colour);
+void screen_putc(int x, int y, char c, u8 colour);
+void screen_puts(int x, int y, const char *s, size_t len, u8 colour);
+// Do what the console says. (There are cdi->len chars of text)
+void screen_draw(const console_draw_instruct *cdi);
 
 #endif

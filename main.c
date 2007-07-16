@@ -7,15 +7,18 @@
 #include "stdlib.h"
 #include "extra/diag.h"
 #include "devmgr/devmgr.h"
+#include "console/console.h"
 
 #include "video.h"
 
-// Any of the packets that devmgr sends
+// Any of the packets that devmgr or the console sends
 union packet {
 	devmgr_packet header;
 	devmgr_driver_find_device device;
 	devmgr_device_get_info info;
 	devmgr_driver_engine_connect engine;
+	console_draw_instruct draw;
+	char data[4096];
 };
 
 struct video_details {
@@ -38,12 +41,22 @@ static void device_found(const devmgr_driver_find_device *ddfd){
 }
 
 static bool have_screen = false;
+static cap_id engine_cap = { 0 }; // the console's
 
 // An engine has us now
 static void engine_connected(const devmgr_driver_engine_connect *ddec){
 	printf("VIDEO: an engine has claimed us, cap = 0x%x\n", (unsigned)ddec->cap.id);
-	if(have_screen){
-		screen_puts(0, 2, "| Yay an engine has claimed us, we now totally belong, we might wanna be nice  |");
+	engine_cap = ddec->cap;
+}
+
+// The console has something for us to do
+static void handle_engine_message(const union packet *p, size_t size){
+	if(size >= sizeof(p->draw) && p->draw.header.type == CONSOLE_DRAW && p->draw.len <= size - sizeof(p->draw)){
+		if(have_screen){
+			screen_draw(&p->draw);
+		}
+	}else{
+		printf("VIDEO: not sure about 0x%x\n", (unsigned)p->header.type);
 	}
 }
 
@@ -70,11 +83,16 @@ int main(void){
 	}
 	printf("VIDEO: I'm bored\n");
 	while(1){ // (loader and devmgr have caps for it, so it can't end)
-		union packet p;
-		cap_id from = devmgr_get_cap();
+		static union packet p;
+		cap_id from = { CAP_ALL };
 		size_t s = ipc_recv(&from, &p, sizeof(p), NULL, 0, true);
-		if(s >= sizeof(p.header)){
+		if(s < sizeof(p.header)){
+			continue;
+		}
+		if(from.id == devmgr_get_cap().id){
 			handle_message(&p, s);
+		}else if(from.id == engine_cap.id){
+			handle_engine_message(&p, s);
 		}
 	}
 }
