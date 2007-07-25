@@ -18,6 +18,7 @@ union packet {
 	devmgr_device_get_info info;
 	devmgr_driver_engine_connect engine;
 	console_draw_instruct draw;
+	console_ident ident;
 	console_append_mesg append;
 	console_mode_switch mode;
 	char data[4096];
@@ -49,6 +50,15 @@ static cap_id engine_cap = { 0 }; // the console's
 static void engine_connected(const devmgr_driver_engine_connect *ddec){
 	printf("VIDEO: an engine has claimed us, cap = 0x%x\n", (unsigned)ddec->cap.id);
 	engine_cap = ddec->cap;
+	if(have_screen){ // tell it about that
+		console_ident ci = {
+			.header = { CONSOLE_IDENT_OUTPUT, sizeof(ci) - sizeof(console_packet) },
+			.drivid = 1,
+		};
+		if(!ipc_reply(engine_cap, &ci, sizeof(ci), NULL, 0)){
+			printf("VIDEO: couldn't talk to the console\n");
+		}
+	}
 }
 
 static bool draw_mode = true; // is it drawn on, or printed to ?
@@ -59,6 +69,8 @@ static void handle_engine_message(const union packet *p, size_t size){
 		if(have_screen && (draw_mode || p->draw.cdt == console_cls)){
 			screen_draw(&p->draw);
 		}
+	}else if(size == sizeof(p->ident) && p->header.type == CONSOLE_IDENT_OUTPUT){
+		printf("VIDEO: the console's id for the screen is %u\n", (unsigned)p->ident.conid);
 	}else if(p->header.type == CONSOLE_APPEND){
 		if(have_screen && !draw_mode){
 			screen_append(p->append.data, size - sizeof(p->append));
