@@ -63,6 +63,10 @@ static void appendc(char c){
 		next_line();
 	}else if(c == '\t'){
 		curr_x += 8 - curr_x % 8;
+	}else if(c == '\b'){
+		if(curr_x > 0){
+			screen_putc(--curr_x, curr_y, ' ', curr_colour);
+		}
 	}else{
 		if(curr_x >= WIDTH){
 			next_line();
