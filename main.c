@@ -66,7 +66,7 @@ static bool draw_mode = true; // is it drawn on, or printed to ?
 // The console has something for us to do
 static void handle_engine_message(const union packet *p, size_t size){
 	if(size >= sizeof(p->draw) && p->draw.header.type == CONSOLE_DRAW && p->draw.len <= size - sizeof(p->draw)){
-		if(have_screen && (draw_mode || p->draw.cdt == console_cls)){
+		if(have_screen){
 			screen_draw(&p->draw);
 		}
 	}else if(size == sizeof(p->ident) && p->header.type == CONSOLE_IDENT_OUTPUT){
