@@ -1,5 +1,5 @@
 MODULE_NAME = video
-C_CODE = main.c
+C_CODE = main.c screen.c
 ASM_CODE =
 CLEAN =
 ALL_TARGETS =
