@@ -4,6 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 #include "sys/os.h"
+#include "extra/io.h"
 #include "string.h"
 #include "extra/diag.h"
 
@@ -15,9 +16,30 @@
 #define HEIGHT 25
 #define WELCOME_COLOUR 0x1F // (white on blue)
 
+// The screen's own cursor: one of these is which register, and the other's what's in it
+#define CRTC_INDEX 0x3D4
+#define CRTC_DATA 0x3D5
+#define CURSOR_START 0x0A // (which of a character's lines it starts at. Bit 5: there isn't one)
+#define CURSOR_END 0x0B
+#define CURSOR_HIGH 0x0E // (and where it is, counted from the top left)
+#define CURSOR_LOW 0x0F
+
 static volatile u8 *screen;
 static int curr_x = 0, curr_y = 0; // where screen_append is
 static u8 curr_colour = 0xF;
+
+static void set_register(u8 which, u8 value){
+	outportb(CRTC_INDEX, which);
+	outportb(CRTC_DATA, value);
+}
+
+// Show where screen_append is
+static void move_cursor(void){
+	const int x = (curr_x < WIDTH) ? curr_x : WIDTH - 1; // (a row can be full)
+	const int place = curr_y * WIDTH + x;
+	set_register(CURSOR_HIGH, place >> 8);
+	set_register(CURSOR_LOW, place & 0xFF);
+}
 
 void screen_putc(int x, int y, char c, u8 colour){
 	if(x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT){
@@ -33,6 +55,7 @@ void screen_cls(u8 colour){
 	}
 	curr_x = curr_y = 0;
 	curr_colour = colour;
+	move_cursor();
 }
 
 void screen_puts(int x, int y, const char *s, size_t len, u8 colour){
@@ -79,6 +102,7 @@ void screen_append(const char *data, size_t len){
 	for(size_t i = 0; i < len; i++){
 		appendc(data[i]);
 	}
+	move_cursor();
 }
 
 void screen_draw(const console_draw_instruct *cdi){
@@ -105,6 +129,8 @@ bool screen_init(void){
 	if(screen == NULL){
 		return false;
 	}
+	set_register(CURSOR_START, 13); // (a line at the bottom)
+	set_register(CURSOR_END, 14);
 	screen_cls(WELCOME_COLOUR);
 	welcome(0, "=============================== Welcome to BFOS ================================");
 	welcome(1, "|   This is the video driver, just waiting for the console engine to connect   |");
