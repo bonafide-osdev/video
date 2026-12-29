@@ -9,7 +9,7 @@
 #include "sys/types.h"
 #include "console/console.h"
 
-// Take the screen (text mode, 80 by 25)
+// Take the screen, whichever mode it is in (text is 80 by 25)
 bool screen_init(void);
 // (a colour is the background's * 16, and the text's)
 void screen_cls(u8 colour);
