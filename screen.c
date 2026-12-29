@@ -1,6 +1,6 @@
 //              ---- screen.c ----
 // this source code (making up part of the video driver)
-// is copyright 2006-2007 ScottNZ LTD, ALL RIGHTS RESERVED
+// is copyright 2006-2007 Scott Parlane, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
 // What's on the screen, as rows of characters. How they get there is text.c's or graphics.c's
