@@ -1,7 +1,7 @@
 //              ---- video.h ----
 // this source code (making up part of the video driver)
-// is copyright 2006-2007 Scott Parlane, ALL RIGHTS RESERVED
-// this code is covered by the BGL (BFOS Global License)
+// is copyright 2006-2007 Scott Parlane
+// SPDX-License-Identifier: GPL-3.0-only
 
 #ifndef video_h
 #define video_h
