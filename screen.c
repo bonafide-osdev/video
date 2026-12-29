@@ -3,55 +3,46 @@
 // is copyright 2006-2007 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-#include "sys/os.h"
-#include "extra/io.h"
+// What's on the screen, as rows of characters. How they get there is text.c's or graphics.c's
+
+#include "stdlib.h"
 #include "string.h"
 #include "extra/diag.h"
 
 #include "video.h"
+#include "local.h"
 
-#define SCREEN 0xB8000
-#define SCREEN_SIZE 0x1000 // (a page: 80 * 25 * 2 of it are used)
-#define WIDTH 80
-#define HEIGHT 25
 #define WELCOME_COLOUR 0x1F // (white on blue)
 
-// The screen's own cursor: one of these is which register, and the other's what's in it
-#define CRTC_INDEX 0x3D4
-#define CRTC_DATA 0x3D5
-#define CURSOR_START 0x0A // (which of a character's lines it starts at. Bit 5: there isn't one)
-#define CURSOR_END 0x0B
-#define CURSOR_HIGH 0x0E // (and where it is, counted from the top left)
-#define CURSOR_LOW 0x0F
-
-static volatile u8 *screen;
+static const struct screen_type *type;
+static int columns, rows;
+static struct screen_cell *cells; // (reading them from the screen can be very slow)
 static int curr_x = 0, curr_y = 0; // where screen_append is
 static u8 curr_colour = 0xF;
 
-static void set_register(u8 which, u8 value){
-	outportb(CRTC_INDEX, which);
-	outportb(CRTC_DATA, value);
-}
-
 // Show where screen_append is
 static void move_cursor(void){
-	const int x = (curr_x < WIDTH) ? curr_x : WIDTH - 1; // (a row can be full)
-	const int place = curr_y * WIDTH + x;
-	set_register(CURSOR_HIGH, place >> 8);
-	set_register(CURSOR_LOW, place & 0xFF);
+	type->cursor((curr_x < columns) ? curr_x : columns - 1, curr_y); // (a row can be full)
+}
+
+static void set_cell(int x, int y, struct screen_cell cell){
+	struct screen_cell *c = &cells[y * columns + x];
+	if(c->c != cell.c || c->colour != cell.colour){
+		*c = cell;
+		type->draw(x, y, cell);
+	}
 }
 
 void screen_putc(int x, int y, char c, u8 colour){
-	if(x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT){
+	if(x < 0 || x >= columns || y < 0 || y >= rows){
 		return;
 	}
-	screen[(y * WIDTH + x) * 2] = c;
-	screen[(y * WIDTH + x) * 2 + 1] = colour;
+	set_cell(x, y, (struct screen_cell){ c, colour });
 }
 
 void screen_cls(u8 colour){
-	for(int i = 0; i < WIDTH * HEIGHT; i++){
-		screen_putc(i % WIDTH, i / WIDTH, ' ', colour);
+	for(int i = 0; i < columns * rows; i++){
+		screen_putc(i % columns, i / columns, ' ', colour);
 	}
 	curr_x = curr_y = 0;
 	curr_colour = colour;
@@ -59,23 +50,23 @@ void screen_cls(u8 colour){
 }
 
 void screen_puts(int x, int y, const char *s, size_t len, u8 colour){
-	for(size_t i = 0; i < len && i < WIDTH; i++){
+	for(size_t i = 0; i < len && i < (size_t)columns; i++){
 		screen_putc(x + i, y, s[i], colour);
 	}
 }
 
 static void scroll_up(void){
-	for(int i = 0; i < WIDTH * (HEIGHT - 1) * 2; i++){
-		screen[i] = screen[i + WIDTH * 2];
+	for(int i = 0; i < columns * (rows - 1); i++){
+		set_cell(i % columns, i / columns, cells[i + columns]);
 	}
-	for(int x = 0; x < WIDTH; x++){
-		screen_putc(x, HEIGHT - 1, ' ', curr_colour);
+	for(int x = 0; x < columns; x++){
+		screen_putc(x, rows - 1, ' ', curr_colour);
 	}
 }
 
 static void next_line(void){
 	curr_x = 0;
-	if(++curr_y == HEIGHT){
+	if(++curr_y == rows){
 		scroll_up();
 		curr_y--;
 	}
@@ -91,7 +82,7 @@ static void appendc(char c){
 			screen_putc(--curr_x, curr_y, ' ', curr_colour);
 		}
 	}else{
-		if(curr_x >= WIDTH){
+		if(curr_x >= columns){
 			next_line();
 		}
 		screen_putc(curr_x++, curr_y, c, curr_colour);
@@ -125,12 +116,14 @@ static void welcome(int y, const char *s){
 }
 
 bool screen_init(void){
-	screen = palloc(SCREEN, SCREEN_SIZE);
-	if(screen == NULL){
+	type = graphics_init(&columns, &rows);
+	if(type == NULL){
+		type = text_init(&columns, &rows);
+	}
+	cells = (type == NULL) ? NULL : calloc(columns * rows, sizeof(struct screen_cell));
+	if(cells == NULL){
 		return false;
 	}
-	set_register(CURSOR_START, 13); // (a line at the bottom)
-	set_register(CURSOR_END, 14);
 	screen_cls(WELCOME_COLOUR);
 	welcome(0, "=============================== Welcome to BFOS ================================");
 	welcome(1, "|   This is the video driver, just waiting for the console engine to connect   |");
