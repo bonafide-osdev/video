@@ -42,7 +42,7 @@ static void draw(int x, int y, struct screen_cell cell){
 }
 
 const struct screen_type *text_init(int *columns, int *rows){
-	static const struct screen_type type = { draw, cursor };
+	static const struct screen_type type = { draw, cursor, NULL };
 	screen = palloc(SCREEN, SCREEN_SIZE);
 	if(screen == NULL){
 		return NULL;

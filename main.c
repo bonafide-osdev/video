@@ -8,8 +8,10 @@
 #include "extra/diag.h"
 #include "devmgr/devmgr.h"
 #include "console/console.h"
+#include "graphics/engine.h"
 
 #include "video.h"
+#include "local.h"
 
 // Any of the packets that devmgr or the console sends
 union packet {
@@ -21,6 +23,9 @@ union packet {
 	console_ident ident;
 	console_append_mesg append;
 	console_mode_switch mode;
+	console_screen_lend lend;
+	graphics_strip strip;
+	graphics_show_packet show;
 	char data[4096];
 };
 
@@ -61,25 +66,50 @@ static void engine_connected(const devmgr_driver_engine_connect *ddec){
 	}
 }
 
-static bool draw_mode = true; // is it drawn on, or printed to ?
+static u32 mode = console_draw; // (a console_mode)
+
+static void set_mode(u32 to){
+	const u32 before = mode;
+	u32 width, height;
+	if(to == console_windows && (!have_screen || !graphics_size(&width, &height))){
+		printf("VIDEO: the screen can't have windows\n");
+		return;
+	}
+	mode = to;
+	windows_enter(to == console_windows);
+	if(have_screen && to != console_windows){ // (white on black)
+		(before == console_windows ? screen_restore : screen_cls)(0xF);
+	}
+}
+
+// The console knows about the screen: tell it if there can be more than text on it
+static void got_ident(const console_ident *ci){
+	console_screen_size css = {
+		.header = { CONSOLE_SCREEN_SIZE, sizeof(css) - sizeof(console_packet) },
+		.id = ci->conid,
+	};
+	printf("VIDEO: the console's id for the screen is %u\n", (unsigned)ci->conid);
+	if(graphics_size(&css.width, &css.height) && !ipc_reply(engine_cap, &css, sizeof(css), NULL, 0)){
+		printf("VIDEO: couldn't talk to the console\n");
+	}
+}
 
 // The console has something for us to do
 static void handle_engine_message(const union packet *p, size_t size){
 	if(size >= sizeof(p->draw) && p->draw.header.type == CONSOLE_DRAW && p->draw.len <= size - sizeof(p->draw)){
-		if(have_screen){
+		if(have_screen && mode != console_windows){
 			screen_draw(&p->draw);
 		}
 	}else if(size == sizeof(p->ident) && p->header.type == CONSOLE_IDENT_OUTPUT){
-		printf("VIDEO: the console's id for the screen is %u\n", (unsigned)p->ident.conid);
+		got_ident(&p->ident);
+	}else if(size == sizeof(p->lend) && p->header.type == CONSOLE_SCREEN_LEND){
+		windows_lend(p->lend.cap);
 	}else if(p->header.type == CONSOLE_APPEND){
-		if(have_screen && !draw_mode){
+		if(have_screen && mode == console_append){
 			screen_append(p->append.data, size - sizeof(p->append));
 		}
-	}else if(size == sizeof(p->mode) && p->header.type == CONSOLE_MODE && (p->mode.to == console_draw || p->mode.to == console_append)){
-		draw_mode = (p->mode.to == console_draw);
-		if(have_screen){
-			screen_cls(0xF); // (white on black)
-		}
+	}else if(size == sizeof(p->mode) && p->header.type == CONSOLE_MODE && p->mode.to >= console_draw && p->mode.to <= console_windows){
+		set_mode(p->mode.to);
 	}else{
 		printf("VIDEO: not sure about 0x%x\n", (unsigned)p->header.type);
 	}
@@ -111,6 +141,9 @@ int main(void){
 		static union packet p;
 		cap_id from = { CAP_ALL };
 		size_t s = ipc_recv(&from, &p, sizeof(p), NULL, 0, true);
+		if(s == 0 && from.id != CAP_ALL && windows_is_engine(from)){
+			windows_engine_gone();
+		}
 		if(s < sizeof(p.header)){
 			continue;
 		}
@@ -118,6 +151,8 @@ int main(void){
 			handle_message(&p, s);
 		}else if(from.id == engine_cap.id){
 			handle_engine_message(&p, s);
+		}else if(windows_is_engine(from)){
+			windows_message(&p, s);
 		}
 	}
 }
