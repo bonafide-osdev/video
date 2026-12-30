@@ -55,6 +55,29 @@ static void cursor(int x, int y){
 	draw(x, y, shown[y * across + x]);
 }
 
+// (there can be a bit left over, that no character's in)
+static void clear(void){
+	draw_colour *row = calloc(info.width, sizeof(draw_colour));
+	if(row == NULL){
+		return;
+	}
+	const draw_picture black = { row, info.width, 1, info.width };
+	for(u32 y = 0; y < info.height; y++){
+		draw_show(&info, memory, 0, y, &black, 0, 0, info.width, 1);
+	}
+	free(row);
+}
+
+bool graphics_size(u32 *width, u32 *height){
+	*width = info.width;
+	*height = info.height;
+	return memory != NULL;
+}
+
+void graphics_show(int x, int y, const draw_picture *from, int from_x, int from_y, int width, int height){
+	draw_show(&info, memory, x, y, from, from_x, from_y, width, height);
+}
+
 // Find the module that says what the mode is. false: there isn't one, so it's text
 static bool find_mode(void){
 	char name[32];
@@ -75,7 +98,7 @@ static bool find_mode(void){
 }
 
 const struct screen_type *graphics_init(int *columns, int *rows){
-	static const struct screen_type type = { draw, cursor };
+	static const struct screen_type type = { draw, cursor, clear };
 	if(!find_mode()){
 		return NULL;
 	}
@@ -98,15 +121,7 @@ const struct screen_type *graphics_init(int *columns, int *rows){
 		return NULL;
 	}
 	memory = start + into;
-	// (there can be a bit left over, that no character's in)
-	draw_colour *row = calloc(info.width, sizeof(draw_colour));
-	if(row != NULL){
-		const draw_picture black = { row, info.width, 1, info.width };
-		for(u32 y = 0; y < info.height; y++){
-			draw_show(&info, memory, 0, y, &black, 0, 0, info.width, 1);
-		}
-		free(row);
-	}
+	clear();
 	*columns = across;
 	*rows = down;
 	return &type;

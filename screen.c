@@ -49,6 +49,17 @@ void screen_cls(u8 colour){
 	move_cursor();
 }
 
+void screen_restore(u8 colour){
+	if(type->clear != NULL){
+		type->clear();
+	}
+	for(int i = 0; i < columns * rows; i++){
+		cells[i] = (struct screen_cell){ ' ', colour };
+		type->draw(i % columns, i / columns, cells[i]);
+	}
+	screen_cls(colour);
+}
+
 void screen_puts(int x, int y, const char *s, size_t len, u8 colour){
 	for(size_t i = 0; i < len && i < (size_t)columns; i++){
 		screen_putc(x + i, y, s[i], colour);
